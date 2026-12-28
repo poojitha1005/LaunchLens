@@ -1,14 +1,18 @@
+
 import os
 import json
 import google.generativeai as genai
 
 from dotenv import load_dotenv
 
-# Load environment variables
 load_dotenv()
 
-# Configure Gemini
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not API_KEY:
+    raise RuntimeError("GEMINI_API_KEY is missing.")
+
+genai.configure(api_key=API_KEY)
 
 generation_config = genai.types.GenerationConfig(
     temperature=0
@@ -29,20 +33,15 @@ def get_research_resources(
     prompt = f"""
 You are an expert software architect and AI mentor.
 
-Suggest useful research and development resources for the following project.
+Suggest useful research and development resources.
 
-Project Name:
-{project_name}
-
-Industry:
-{industry}
-
-Description:
-{description}
+Project Name: {project_name}
+Industry: {industry}
+Description: {description}
 
 IMPORTANT:
 
-1. Recommendations must be relevant to the project.
+1. Recommendations must be relevant.
 2. Do not randomly change recommendations.
 3. Return ONLY valid JSON.
 4. Do not include markdown.
@@ -52,26 +51,14 @@ Return exactly this structure:
 
 {{
     "research_papers": [
-        {{
-            "title": "",
-            "summary": ""
-        }}
+        {{"title": "", "summary": ""}}
     ],
-
     "github_projects": [
-        {{
-            "name": "",
-            "description": ""
-        }}
+        {{"name": "", "description": ""}}
     ],
-
     "datasets": [
-        {{
-            "name": "",
-            "description": ""
-        }}
+        {{"name": "", "description": ""}}
     ],
-
     "tech_stack": {{
         "frontend": "",
         "backend": "",
@@ -79,36 +66,40 @@ Return exactly this structure:
         "ai_framework": "",
         "deployment": ""
     }},
-
     "roadmap": [
-        "",
-        "",
-        "",
-        "",
-        ""
+        "", "", "", "", ""
     ]
 }}
 """
 
-    response = model.generate_content(prompt)
-
-    text = response.text.strip()
-
-    if text.startswith("```json"):
-        text = text.replace("```json", "")
-        text = text.replace("```", "")
-        text = text.strip()
-
-    elif text.startswith("```"):
-        text = text.replace("```", "")
-        text = text.strip()
+    print("[LaunchLens] Starting research generation...", flush=True)
 
     try:
-        result = json.loads(text)
-
-    except json.JSONDecodeError:
-        raise ValueError(
-            "Gemini returned invalid research data."
+        response = model.generate_content(
+            prompt,
+            request_options={"timeout": 45}
         )
 
-    return result
+        if not response.text:
+            raise ValueError("Gemini returned empty research data.")
+
+        text = response.text.strip()
+
+        if text.startswith("```"):
+            text = text.replace("```json", "")
+            text = text.replace("```", "").strip()
+
+        result = json.loads(text)
+
+        print("[LaunchLens] Research completed.", flush=True)
+
+        return result
+
+    except Exception as e:
+        print(
+            f"[LaunchLens] Research failed: {e}",
+            flush=True
+        )
+        raise RuntimeError(
+            f"Research generation failed: {str(e)}"
+        ) from e
