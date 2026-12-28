@@ -1,6 +1,6 @@
 
 streamlit
-google-genai
+google-generativeai
 scikit-learn
 pandas
 numpy
@@ -8,4 +8,3 @@ joblib
 reportlab
 python-dotenv
 matplotlib
-dotenv
